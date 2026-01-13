@@ -32,17 +32,16 @@ jobs:
       with:
         creds: ${{ secrets.AZURE_CREDENTIALS }}
 
-    - name: Deploy to Azure Web App
-      uses: azure/webapps-deploy@v2
-      with:
-        app-name: ${{ secrets.AZURE_WEBAPP_NAME }}
-        slot-name: production
-        package: app.zip
-        app-settings: |
-          MONGO_URI=${{ secrets.MONGO_URI }}
-          JWT_SECRET=${{ secrets.JWT_SECRET }}
-          PORT=${{ secrets.PORT }}
-          CLOUDINARY_API_KEY=${{ secrets.CLOUDINARY_API_KEY }}
-          CLOUDINARY_API_SECRET=${{ secrets.CLOUDINARY_API_SECRET }}
-          CLOUDINARY_CLOUD_NAME=${{ secrets.CLOUDINARY_CLOUD_NAME }}
-          CLOUDINARY_UPLOAD_FOLDER=${{ secrets.CLOUDINARY_UPLOAD_FOLDER }}
+    - name: Set App Settings
+      run: |
+        az webapp config appsettings set \
+          --resource-group locatify-rg \
+          --name ${{ secrets.AZURE_WEBAPP_NAME }} \
+          --settings \
+            MONGO_URI=${{ secrets.MONGO_URI }} \
+            JWT_SECRET=${{ secrets.JWT_SECRET }} \
+            CLOUDINARY_API_KEY=${{ secrets.CLOUDINARY_API_KEY }} \
+            CLOUDINARY_API_SECRET=${{ secrets.CLOUDINARY_API_SECRET }} \
+            CLOUDINARY_CLOUD_NAME=${{ secrets.CLOUDINARY_CLOUD_NAME }} \
+            CLOUDINARY_UPLOAD_FOLDER=${{ secrets.CLOUDINARY_UPLOAD_FOLDER }}
+
