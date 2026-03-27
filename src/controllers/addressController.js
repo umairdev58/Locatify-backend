@@ -43,7 +43,7 @@ const buildHouseImageFiles = (req) => {
 };
 
 exports.saveAddress = async (req, res) => {
-  const { fullTextAddress, location, cardName } = req.body;
+  const { fullTextAddress, location, cardName, landmark, notes } = req.body;
   if (!fullTextAddress || !location) {
     return res.status(400).json({ message: 'Address and location are required' });
   }
@@ -60,6 +60,8 @@ exports.saveAddress = async (req, res) => {
     const address = await Address.create({
       user: req.user.id,
       fullTextAddress,
+      landmark: typeof landmark === 'string' ? landmark : '',
+      notes: typeof notes === 'string' ? notes : '',
       cardName: cardName ?? 'My card',
       location: {
         latitude: locationObj.latitude,
@@ -87,7 +89,7 @@ exports.getMyAddress = async (req, res) => {
 };
 
 exports.updateAddress = async (req, res) => {
-  const { fullTextAddress, location, cardName, addressId } = req.body;
+  const { fullTextAddress, location, cardName, addressId, landmark, notes } = req.body;
   const locationObj = parseLocation(location);
 
   if (location && (!locationObj || typeof locationObj.latitude !== 'number' || typeof locationObj.longitude !== 'number')) {
@@ -105,6 +107,13 @@ exports.updateAddress = async (req, res) => {
     }
     if (cardName) {
       address.cardName = cardName;
+    }
+
+    if (landmark !== undefined) {
+      address.landmark = typeof landmark === 'string' ? landmark : '';
+    }
+    if (notes !== undefined) {
+      address.notes = typeof notes === 'string' ? notes : '';
     }
 
     if (locationObj) {
@@ -128,6 +137,23 @@ exports.updateAddress = async (req, res) => {
 };
 
 exports.getMyAddresses = exports.getMyAddress;
+
+exports.deleteAddress = async (req, res) => {
+  const { addressId } = req.params;
+  
+  try {
+    const address = await Address.findOne({ user: req.user.id, _id: addressId });
+    if (!address) {
+      return res.status(404).json({ message: 'Address not found' });
+    }
+
+    await Address.deleteOne({ _id: addressId });
+    return res.json({ message: 'Address deleted successfully' });
+  } catch (error) {
+    console.error('Delete address error', error);
+    return res.status(500).json({ message: 'Server error' });
+  }
+};
 
 exports.getByPublicCode = async (req, res) => {
   const { publicCode } = req.params;

@@ -27,6 +27,8 @@ router.put(
   addressController.updateAddress
 );
 
+router.delete('/:addressId', auth, addressController.deleteAddress);
+
 router.get('/:publicCode', addressController.getByPublicCode);
 
 module.exports = router;
