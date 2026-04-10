@@ -2,12 +2,13 @@ const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const os = require('os');
-const mongoose = require('mongoose');
 const connectDB = require('./config/db');
+const { router: healthRoutes, healthCheck } = require('./routes/healthRoutes');
 const authRoutes = require('./routes/authRoutes');
 const addressRoutes = require('./routes/addressRoutes');
 const placeRoutes = require('./routes/placeRoutes');
 const riderRoutes = require('./routes/riderRoutes');
+const shareRoutes = require('./routes/shareRoutes');
 
 dotenv.config();
 
@@ -19,50 +20,15 @@ connectDB();
 app.use(cors());
 app.use(express.json({ limit: '2mb' }));
 
-/**
- * Health Check Endpoint
- * GET /api/health
- * Returns the health status of the application and database
- */
-app.get('/api/health', async (req, res) => {
-  const healthStatus = {
-    status: 'ok',
-    timestamp: new Date().toISOString(),
-    uptime: process.uptime(),
-    environment: process.env.NODE_ENV || 'development',
-    version: '1.0.0',
-    services: {
-      api: 'ok',
-      database: 'unknown',
-    },
-  };
-
-  // Check database connection
-  try {
-    const dbState = mongoose.connection.readyState;
-    // 0 = disconnected, 1 = connected, 2 = connecting, 3 = disconnecting
-    if (dbState === 1) {
-      healthStatus.services.database = 'connected';
-    } else if (dbState === 2) {
-      healthStatus.services.database = 'connecting';
-    } else {
-      healthStatus.services.database = 'disconnected';
-      healthStatus.status = 'degraded';
-    }
-  } catch (error) {
-    healthStatus.services.database = 'error';
-    healthStatus.status = 'degraded';
-    healthStatus.databaseError = error.message;
-  }
-
-  const statusCode = healthStatus.status === 'ok' ? 200 : 503;
-  res.status(statusCode).json(healthStatus);
-});
+/** GET /api/health — same payload as GET /health */
+app.use('/api', healthRoutes);
+app.get('/health', healthCheck);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/address', addressRoutes);
 app.use('/api/place', placeRoutes);
 app.use('/api/rider', riderRoutes);
+app.use('/api/share', shareRoutes);
 
 app.get('/', (req, res) => {
   res.json({ message: 'Locator MVP backend is live' });

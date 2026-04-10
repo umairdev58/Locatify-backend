@@ -1,16 +1,7 @@
 const Address = require('../models/Address');
-const generatePublicCode = require('../utils/publicCode');
+const AddressShare = require('../models/AddressShare');
+const ensureUniqueAddressCode = require('../utils/ensureUniqueAddressCode');
 const { uploadFiles } = require('../utils/cloudinary');
-
-const ensureUniqueCode = async () => {
-  let code;
-  let exists;
-  do {
-    code = generatePublicCode();
-    exists = await Address.findOne({ publicCode: code });
-  } while (exists);
-  return code;
-};
 
 const parseLocation = (input) => {
   if (!input) return null;
@@ -54,7 +45,7 @@ exports.saveAddress = async (req, res) => {
   }
 
   try {
-    const publicCode = await ensureUniqueCode();
+    const publicCode = await ensureUniqueAddressCode();
     const imageUrls = await uploadFiles(buildHouseImageFiles(req));
 
     const address = await Address.create({
@@ -80,7 +71,9 @@ exports.saveAddress = async (req, res) => {
 
 exports.getMyAddress = async (req, res) => {
   try {
-    const addresses = await Address.find({ user: req.user.id }).sort({ createdAt: -1 });
+    const addresses = await Address.find({ user: req.user.id })
+      .populate('sharedFromUser', 'name email')
+      .sort({ createdAt: -1 });
     return res.json(addresses);
   } catch (error) {
     console.error('Fetch address error', error);
@@ -100,6 +93,12 @@ exports.updateAddress = async (req, res) => {
     const address = await Address.findOne({ user: req.user.id, _id: addressId });
     if (!address) {
       return res.status(404).json({ message: 'Address not found' });
+    }
+
+    if (address.sharedFromUser) {
+      return res.status(403).json({
+        message: 'This address was shared with you. You can navigate to it but not edit it.',
+      });
     }
 
     if (fullTextAddress) {
@@ -148,6 +147,7 @@ exports.deleteAddress = async (req, res) => {
     }
 
     await Address.deleteOne({ _id: addressId });
+    await AddressShare.deleteMany({ sourceAddress: addressId });
     return res.json({ message: 'Address deleted successfully' });
   } catch (error) {
     console.error('Delete address error', error);
@@ -158,7 +158,7 @@ exports.deleteAddress = async (req, res) => {
 exports.getByPublicCode = async (req, res) => {
   const { publicCode } = req.params;
   try {
-    const address = await Address.findOne({ publicCode });
+    const address = await Address.findOne({ publicCode }).populate('sharedFromUser', 'name email');
     if (!address) {
       return res.status(404).json({ message: 'Address not found' });
     }
